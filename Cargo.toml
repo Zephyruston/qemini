@@ -7,4 +7,4 @@ edition = "2024"
 anyhow = "1.0.99"
 clap = { version = "4.5.47", features = ["derive"] }
 walkdir = "2.5.0"
-colored = "2.0.0"
+colored = "3.0.0"
