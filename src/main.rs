@@ -1,7 +1,9 @@
 use anyhow::{Result, anyhow};
-use clap::Parser;
+use clap::{CommandFactory, Parser};
+use clap_complete::{Shell, generate};
 use colored::*;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
@@ -16,10 +18,26 @@ struct Cli {
     /// Perform a dry run without actually modifying any files.
     #[arg(long)]
     dry_run: bool,
+
+    /// Custom directories to process. If provided, overrides default directories.
+    #[arg(long, value_name = "DIRECTORY", num_args = 1..)]
+    dir: Option<Vec<String>>,
+
+    /// Generate completion scripts for the specified shell.
+    #[arg(long = "completions", value_name = "SHELL")]
+    completions: Option<Shell>,
 }
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
+
+    // Handle completions generation
+    if let Some(shell) = cli.completions {
+        let mut cmd = Cli::command();
+        print_completions(shell, &mut cmd);
+        return Ok(());
+    }
+
     println!();
     println!("{}", "Qemini Bulk Renamer".bold().cyan());
     println!("======================");
@@ -31,7 +49,19 @@ fn main() -> Result<()> {
         return Err(anyhow!("Invalid direction. Must be 'qwen' or 'gemini'."));
     }
 
-    let target_dirs = ["extensions", "commands"];
+    // Determine target directories based on CLI arguments
+    let target_dirs = if let Some(ref dirs) = cli.dir {
+        // Use custom directories if provided
+        dirs.clone()
+    } else {
+        // Use default directories
+        vec![
+            "extensions".to_string(),
+            "commands".to_string(),
+            "scripts".to_string(),
+            "templates".to_string(),
+        ]
+    };
 
     for dir in &target_dirs {
         let dir_path = PathBuf::from(dir);
@@ -62,6 +92,10 @@ fn main() -> Result<()> {
     }
 
     Ok(())
+}
+
+fn print_completions(shell: Shell, cmd: &mut clap::Command) {
+    generate(shell, cmd, cmd.get_name().to_string(), &mut io::stdout());
 }
 
 fn process_file(path: &Path, cli: &Cli) -> Result<()> {
@@ -126,4 +160,44 @@ fn process_file(path: &Path, cli: &Cli) -> Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_string_replacement() {
+        // Test Qwen to Gemini
+        let content = "This is a Gemini test with gemini and GEMINI";
+        let expected = "This is a Qwen test with qwen and QWEN";
+
+        let result = content
+            .replace("Gemini", "Qwen")
+            .replace("gemini", "qwen")
+            .replace("GEMINI", "QWEN");
+
+        assert_eq!(result, expected);
+
+        // Test reverse
+        let content = "This is a Qwen test with qwen and QWEN";
+        let expected = "This is a Gemini test with gemini and GEMINI";
+
+        let result = content
+            .replace("Qwen", "Gemini")
+            .replace("qwen", "gemini")
+            .replace("QWEN", "GEMINI");
+
+        assert_eq!(result, expected);
+    }
+
+    #[test]
+    fn test_cli_parsing() {
+        use clap::CommandFactory;
+
+        // Test that the CLI can be created and parsed
+        let cmd = Cli::command();
+        // This test just ensures the command can be created without panicking
+        assert!(cmd.get_name() == "qemini");
+    }
 }

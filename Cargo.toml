@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 anyhow = "1.0.99"
-clap = { version = "4.5.47", features = ["derive"] }
+clap = { version = "4.5.47", features = ["derive", "unicode", "string", "wrap_help"] }
+clap_complete = "4.5.57"
 walkdir = "2.5.0"
 colored = "3.0.0"
